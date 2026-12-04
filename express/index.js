@@ -1,5 +1,6 @@
 // ----- MÓDULOS -----
 import express from "express";
+import session from "express-session";
 import cors from "cors";
 import "dotenv/config";
 import pool from "../postgres/db.js";
@@ -12,9 +13,27 @@ const PORT = 3001;
 // ----- DECLARAMOS EL SALT DE BCRYPT -----
 const SALT_ROUNDS = 10;
 
-// ----- CORS y JSON -----
-app.use(cors());
+// ----- CORS, JSON Y SESSION -----
+app.use(
+  cors({
+    origin: "http://0.0.0.0:5173",
+    credentials: true,
+  }),
+);
 app.use(express.json());
+app.use(
+  session({
+    secret: "DDLC-Key",
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      secure: false,
+      httpOnly: true,
+      maxAge: 1000 * 60 * 60,
+      sameSite: "lax",
+    },
+  }),
+);
 
 // ----- POST /: DATOS DEL FORMULARIO -----
 // --- LOGIN ---
@@ -44,6 +63,11 @@ app.post("/api/login", async (req, res) => {
     // DEBUG
     console.log("Tabla Usuarios (DEBUG): ", rows);
     console.log("Datos introducidos por el usuario (DEBUG): ", req.body);
+
+    req.session.usuario = {
+      id: usuario.id,
+      Nombre: usuario.nombre_usuario,
+    };
 
     return res.status(200).json({
       mensaje: "Sesión iniciada correctamente",
@@ -82,6 +106,18 @@ app.post("/api/register", async (req, res) => {
     } else {
       return res.status(500).json({ error: "Fallo en la consulta: " + err });
     }
+  }
+});
+
+// ----- SESSION  -----
+app.get("/api/session", (req, res) => {
+  const usuario_autenticado = req.session.usuario;
+  if (!usuario_autenticado) {
+    return res.status(401).json({ error: "El usuario no existe" });
+  } else {
+    return res
+      .status(200)
+      .json({ mensaje: "OK", usuario: usuario_autenticado });
   }
 });
 
